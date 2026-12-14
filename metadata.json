@@ -1,0 +1,6 @@
+{
+  "name": "VideoMind IA",
+  "description": "Plataforma inteligente de aprendizagem com IA que transforma vídeos do YouTube em apostilas PDF ilustradas, áudio, flashcards, testes, fórmulas e apresentações.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

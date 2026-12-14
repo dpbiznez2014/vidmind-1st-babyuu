@@ -1,0 +1,203 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStudyDocument(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.videoId is string && data.videoId.size() >= 1 && data.videoId.size() <= 64 &&
+             data.videoUrl is string && data.videoUrl.size() >= 1 && data.videoUrl.size() <= 500 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 240 &&
+             data.channelName is string && data.channelName.size() <= 160 &&
+             data.durationLabel is string && data.durationLabel.size() <= 40 &&
+             data.language is string && data.language.size() >= 1 && data.language.size() <= 50 &&
+             data.difficulty in ['BASICO', 'INTERMEDIO', 'AVANCADO'] &&
+             data.visualStyle in ['ACADEMICO', 'MODERNO', 'TECNICO'] &&
+             data.transcriptStatus in ['FULL_CAPTIONS', 'AUDIO_TRANSCRIPTION', 'METADATA_ONLY', 'USER_PROVIDED'] &&
+             data.contentJson is string && data.contentJson.size() >= 2 && data.contentJson.size() <= 700000 &&
+             data.pageCountEstimate is int && data.pageCountEstimate >= 1 && data.pageCountEstimate <= 100 &&
+             data.diagramCount is int && data.diagramCount >= 0 && data.diagramCount <= 20 &&
+             data.offlineDownloaded is bool;
+    }
+
+    function isValidFlashcard(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.documentId is string && data.documentId.size() <= 128 &&
+             data.documentTitle is string && data.documentTitle.size() <= 240 &&
+             data.front is string && data.front.size() >= 1 && data.front.size() <= 1500 &&
+             data.back is string && data.back.size() >= 1 && data.back.size() <= 3000 &&
+             data.extraExplanation is string && data.extraExplanation.size() <= 3000 &&
+             data.difficulty in ['FACIL', 'MEDIO', 'DIFICIL'] &&
+             data.mastered is bool &&
+             data.repetitions is int && data.repetitions >= 0 && data.repetitions <= 10000 &&
+             data.intervalDays is int && data.intervalDays >= 0 && data.intervalDays <= 36500 &&
+             data.easeFactor is number && data.easeFactor >= 1.0 && data.easeFactor <= 5.0 &&
+             data.nextReviewEpochMs is int && data.nextReviewEpochMs >= 0;
+    }
+
+    function isValidQuizAttempt(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.documentId is string && data.documentId.size() <= 128 &&
+             data.documentTitle is string && data.documentTitle.size() >= 1 && data.documentTitle.size() <= 240 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 50 &&
+             data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 50 &&
+             data.scorePercent is int && data.scorePercent >= 0 && data.scorePercent <= 100 &&
+             data.weakTopics is list && data.weakTopics.size() <= 20 &&
+             (data.weakTopics.size() == 0 || data.weakTopics[0] is string);
+    }
+
+    function isValidTutorMessage(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.documentId is string && data.documentId.size() >= 1 && data.documentId.size() <= 128 &&
+             data.role in ['USER', 'MODEL'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 20000 &&
+             data.citedSection is string && data.citedSection.size() <= 240;
+    }
+
+    function isValidPresentationDeck(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.sourceTitle is string && data.sourceTitle.size() >= 1 && data.sourceTitle.size() <= 240 &&
+             data.theme is string && data.theme.size() >= 1 && data.theme.size() <= 50 &&
+             data.language is string && data.language.size() >= 1 && data.language.size() <= 50 &&
+             data.difficulty is string && data.difficulty.size() >= 1 && data.difficulty.size() <= 50 &&
+             data.slideCount is int && data.slideCount >= 1 && data.slideCount <= 30 &&
+             data.slidesJson is string && data.slidesJson.size() >= 2 && data.slidesJson.size() <= 500000;
+    }
+
+    function isValidComparison(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 240 &&
+             data.videoCount is int && data.videoCount >= 2 && data.videoCount <= 10 &&
+             data.comparisonJson is string && data.comparisonJson.size() >= 2 && data.comparisonJson.size() <= 500000;
+    }
+
+    match /users/{userId} {
+      match /documents/{docId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow create: if isOwner(userId) &&
+                         isValidId(docId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'videoId', 'videoUrl', 'title', 'channelName', 'durationLabel', 'language', 'difficulty', 'visualStyle', 'transcriptStatus', 'contentJson', 'pageCountEstimate', 'diagramCount', 'offlineDownloaded', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'videoId', 'videoUrl', 'title', 'channelName', 'durationLabel', 'language', 'difficulty', 'visualStyle', 'transcriptStatus', 'contentJson', 'pageCountEstimate', 'diagramCount', 'offlineDownloaded', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidStudyDocument(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(docId) &&
+                         isValidStudyDocument(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'contentJson', 'offlineDownloaded', 'diagramCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(docId);
+      }
+
+      match /flashcards/{cardId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(cardId);
+        allow create: if isOwner(userId) &&
+                         isValidId(cardId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'documentId', 'documentTitle', 'front', 'back', 'extraExplanation', 'difficulty', 'mastered', 'repetitions', 'intervalDays', 'easeFactor', 'nextReviewEpochMs', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'documentId', 'documentTitle', 'front', 'back', 'extraExplanation', 'difficulty', 'mastered', 'repetitions', 'intervalDays', 'easeFactor', 'nextReviewEpochMs', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidFlashcard(incoming());
+        allow update: if isOwner(userId) &&
+                         isValidId(cardId) &&
+                         isValidFlashcard(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['front', 'back', 'extraExplanation', 'difficulty', 'mastered', 'repetitions', 'intervalDays', 'easeFactor', 'nextReviewEpochMs', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(cardId);
+      }
+
+      match /quiz_attempts/{attemptId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(attemptId);
+        allow create: if isOwner(userId) &&
+                         isValidId(attemptId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'documentId', 'documentTitle', 'totalQuestions', 'correctCount', 'scorePercent', 'weakTopics', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'documentId', 'documentTitle', 'totalQuestions', 'correctCount', 'scorePercent', 'weakTopics', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidQuizAttempt(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(attemptId);
+      }
+
+      match /tutor_messages/{messageId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow create: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'documentId', 'role', 'text', 'citedSection', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'documentId', 'role', 'text', 'citedSection', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidTutorMessage(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      match /presentations/{deckId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(deckId);
+        allow create: if isOwner(userId) &&
+                         isValidId(deckId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'sourceTitle', 'theme', 'language', 'difficulty', 'slideCount', 'slidesJson', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'sourceTitle', 'theme', 'language', 'difficulty', 'slideCount', 'slidesJson', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidPresentationDeck(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(deckId);
+      }
+
+      match /comparisons/{compId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(compId);
+        allow create: if isOwner(userId) &&
+                         isValidId(compId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'videoCount', 'comparisonJson', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'videoCount', 'comparisonJson', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidComparison(incoming());
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(compId);
+      }
+    }
+  }
+}

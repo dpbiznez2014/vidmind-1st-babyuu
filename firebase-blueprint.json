@@ -1,0 +1,139 @@
+{
+  "entities": {
+    "StudyDocument": {
+      "title": "StudyDocument",
+      "description": "AI-generated study guide derived from a YouTube video or audio transcript.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "videoId": { "type": "string", "description": "YouTube video ID or local source key" },
+        "videoUrl": { "type": "string", "description": "Original YouTube URL" },
+        "title": { "type": "string", "description": "Document title" },
+        "channelName": { "type": "string", "description": "Channel or author name" },
+        "durationLabel": { "type": "string", "description": "Formatted duration e.g. 14:32" },
+        "language": { "type": "string", "description": "Target document language" },
+        "difficulty": { "type": "string", "enum": ["BASICO", "INTERMEDIO", "AVANCADO"] },
+        "visualStyle": { "type": "string", "enum": ["ACADEMICO", "MODERNO", "TECNICO"] },
+        "transcriptStatus": { "type": "string", "enum": ["FULL_CAPTIONS", "AUDIO_TRANSCRIPTION", "METADATA_ONLY", "USER_PROVIDED"] },
+        "contentJson": { "type": "string", "description": "Structured study document JSON payload" },
+        "pageCountEstimate": { "type": "integer", "description": "Estimated A4 page count" },
+        "diagramCount": { "type": "integer", "description": "Number of educational diagrams" },
+        "offlineDownloaded": { "type": "boolean", "description": "Whether saved locally for offline access" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "videoId", "videoUrl", "title", "channelName", "durationLabel", "language", "difficulty", "visualStyle", "transcriptStatus", "contentJson", "pageCountEstimate", "diagramCount", "offlineDownloaded", "createdAt", "updatedAt"]
+    },
+    "Flashcard": {
+      "title": "Flashcard",
+      "description": "Spaced repetition flashcard linked to a study document.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "documentId": { "type": "string" },
+        "documentTitle": { "type": "string" },
+        "front": { "type": "string" },
+        "back": { "type": "string" },
+        "extraExplanation": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["FACIL", "MEDIO", "DIFICIL"] },
+        "mastered": { "type": "boolean" },
+        "repetitions": { "type": "integer" },
+        "intervalDays": { "type": "integer" },
+        "easeFactor": { "type": "number" },
+        "nextReviewEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "documentId", "documentTitle", "front", "back", "extraExplanation", "difficulty", "mastered", "repetitions", "intervalDays", "easeFactor", "nextReviewEpochMs", "createdAt", "updatedAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Completed quiz result with weak topic diagnostics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "documentId": { "type": "string" },
+        "documentTitle": { "type": "string" },
+        "totalQuestions": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "scorePercent": { "type": "integer" },
+        "weakTopics": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "documentId", "documentTitle", "totalQuestions", "correctCount", "scorePercent", "weakTopics", "createdAt", "updatedAt"]
+    },
+    "TutorMessage": {
+      "title": "TutorMessage",
+      "description": "Virtual AI tutor conversation turn grounded in a study document.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "documentId": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "MODEL"] },
+        "text": { "type": "string" },
+        "citedSection": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "documentId", "role", "text", "citedSection", "createdAt", "updatedAt"]
+    },
+    "PresentationDeck": {
+      "title": "PresentationDeck",
+      "description": "Generated PowerPoint slide deck metadata and JSON slides.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sourceTitle": { "type": "string" },
+        "theme": { "type": "string" },
+        "language": { "type": "string" },
+        "difficulty": { "type": "string" },
+        "slideCount": { "type": "integer" },
+        "slidesJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sourceTitle", "theme", "language", "difficulty", "slideCount", "slidesJson", "createdAt", "updatedAt"]
+    },
+    "VideoComparison": {
+      "title": "VideoComparison",
+      "description": "Multi-video comparative analysis result.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "videoCount": { "type": "integer" },
+        "comparisonJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "videoCount", "comparisonJson", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/StudyDocument" },
+      "description": "User's generated study documents."
+    },
+    "/users/{userId}/flashcards/{cardId}": {
+      "schema": { "$ref": "#/entities/Flashcard" },
+      "description": "User's spaced-repetition flashcards."
+    },
+    "/users/{userId}/quiz_attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "User's quiz assessment history."
+    },
+    "/users/{userId}/tutor_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/TutorMessage" },
+      "description": "User's virtual tutor chat history."
+    },
+    "/users/{userId}/presentations/{deckId}": {
+      "schema": { "$ref": "#/entities/PresentationDeck" },
+      "description": "User's PowerPoint slide decks."
+    },
+    "/users/{userId}/comparisons/{compId}": {
+      "schema": { "$ref": "#/entities/VideoComparison" },
+      "description": "User's multi-video comparison reports."
+    }
+  }
+}
